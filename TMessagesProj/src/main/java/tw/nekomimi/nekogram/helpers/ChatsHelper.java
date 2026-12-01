@@ -391,7 +391,7 @@ public class ChatsHelper extends BaseController {
 
         // If the cleaned name is empty, use the peer ID instead
         if (TextUtils.isEmpty(chatName)) {
-            chatName = String.valueOf(peerId);
+            chatName = String.valueOf(senderId != 0 ? senderId : MessageObject.getPeerId(message.messageOwner.peer_id));
         }
 
         return chatName;

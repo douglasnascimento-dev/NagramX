@@ -337,18 +337,43 @@ public class ChatsHelper extends BaseController {
             return chatName;
         }
 
-        long peerId = MessageObject.getPeerId(message.messageOwner.peer_id);
         int currentAccount = message.currentAccount;
+        long senderId = message.messageOwner.from_id != null ? MessageObject.getPeerId(message.messageOwner.from_id) : 0;
 
-        if (DialogObject.isUserDialog(peerId)) {
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peerId);
+        if (senderId != 0 && DialogObject.isUserDialog(senderId)) {
+            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(senderId);
             if (user != null) {
-                chatName = UserObject.getUserName(user);
+                if (user.username != null && !user.username.isEmpty()) {
+                    chatName = "@" + user.username;
+                } else {
+                    chatName = UserObject.getUserName(user);
+                }
+            }
+        } else if (senderId != 0) {
+            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-senderId);
+            if (chat != null) {
+                if (chat.username != null && !chat.username.isEmpty()) {
+                    chatName = "@" + chat.username;
+                } else {
+                    chatName = chat.title;
+                }
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-peerId);
-            if (chat != null) {
-                chatName = chat.title;
+            long peerId = MessageObject.getPeerId(message.messageOwner.peer_id);
+            if (DialogObject.isUserDialog(peerId)) {
+                TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peerId);
+                if (user != null) {
+                    if (user.username != null && !user.username.isEmpty()) {
+                        chatName = "@" + user.username;
+                    } else {
+                        chatName = UserObject.getUserName(user);
+                    }
+                }
+            } else {
+                TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-peerId);
+                if (chat != null) {
+                    chatName = chat.title;
+                }
             }
         }
 

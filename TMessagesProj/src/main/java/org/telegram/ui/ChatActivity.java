@@ -34903,7 +34903,7 @@ public class ChatActivity extends BaseFragment implements
                                 }
                             }
                             if (fileToSave != null && fileToSave.exists()) {
-                                MediaController.saveFile(fileToSave.getAbsolutePath(), getParentActivity(), 2, null, null);
+                                MediaController.saveFile(ttlMessage, fileToSave.getAbsolutePath(), getParentActivity(), 2, null, null);
                                 AndroidUtilities.runOnUIThread(() -> {
                                     if (getParentActivity() != null) {
                                         BulletinFactory.FileType fileType = BulletinFactory.FileType.VIDEO_TO_DOWNLOADS;
@@ -34958,7 +34958,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                     if (fileToSave != null && fileToSave.exists()) {
-                        MediaController.saveFile(fileToSave.getAbsolutePath(), getParentActivity(), ttlMessage.isVideo() ? 2 : 0, null, null);
+                        MediaController.saveFile(ttlMessage, fileToSave.getAbsolutePath(), getParentActivity(), ttlMessage.isVideo() ? 2 : 0, null, null);
                         AndroidUtilities.runOnUIThread(() -> {
                             if (getParentActivity() != null) {
                                 BulletinFactory.of(ChatActivity.this).createDownloadBulletin(ttlMessage.isVideo() ? BulletinFactory.FileType.VIDEO_TO_DOWNLOADS : BulletinFactory.FileType.PHOTO, themeDelegate).show();

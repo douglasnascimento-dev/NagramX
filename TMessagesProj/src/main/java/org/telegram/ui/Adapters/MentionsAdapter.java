@@ -1365,6 +1365,29 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                     }
                 }
             }
+            // Groups that hide their member list get no participants from the server, not even
+            // for mention autocomplete, so fall back to whoever posted in the loaded history.
+            if (isSearchingMentions && chat != null && chat.megagroup) {
+                for (int a = 0; a < users.size(); a++) {
+                    final long senderId = users.get(a);
+                    if (newMap.indexOfKey(senderId) >= 0 || newResultsHashMap.indexOfKey(senderId) >= 0) {
+                        continue;
+                    }
+                    TLRPC.User sender = messagesController.getUser(senderId);
+                    if (sender == null || sender.deleted || UserObject.isUserSelf(sender)) {
+                        continue;
+                    }
+                    final String senderUsername = UserObject.getPublicUsername(sender);
+                    if (usernameString.length() == 0 ||
+                            !TextUtils.isEmpty(senderUsername) && senderUsername.toLowerCase().startsWith(usernameString) ||
+                            !TextUtils.isEmpty(sender.first_name) && sender.first_name.toLowerCase().startsWith(usernameString) ||
+                            !TextUtils.isEmpty(sender.last_name) && sender.last_name.toLowerCase().startsWith(usernameString) ||
+                            hasSpace && ContactsController.formatName(sender.first_name, sender.last_name).toLowerCase().startsWith(usernameString)) {
+                        newResult.add(sender);
+                        newMap.put(senderId, sender);
+                    }
+                }
+            }
             if (searchInDialogs) {
                 ArrayList<TLRPC.Dialog> dialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
                // ArrayList<TLRPC.TL_contact> contacts = ContactsController.getInstance(currentAccount).contacts;

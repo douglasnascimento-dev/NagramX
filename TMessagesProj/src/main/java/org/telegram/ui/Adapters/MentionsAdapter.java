@@ -1459,7 +1459,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             searchResultCommandsHelp = null;
             searchResultCommandsUsers = null;
             searchResultSuggestions = null;
-            if ((chat != null && chat.megagroup || searchInDialogs) && usernameString.length() > 0) {
+            if ((chat != null && chat.megagroup || searchInDialogs) && (usernameString.length() > 0 || isSearchingMentions)) {
                 if (newResult.size() < 5) {
                     AndroidUtilities.runOnUIThread(cancelDelayRunnable = () -> {
                         cancelDelayRunnable = null;
@@ -1480,8 +1480,10 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                         req.limit = 20;
                         req.offset = 0;
                         TLRPC.TL_channelParticipantsMentions channelParticipantsMentions = new TLRPC.TL_channelParticipantsMentions();
-                        channelParticipantsMentions.flags |= 1;
-                        channelParticipantsMentions.q = usernameString;
+                        if (usernameString.length() > 0) {
+                            channelParticipantsMentions.flags |= 1;
+                            channelParticipantsMentions.q = usernameString;
+                        }
                         if (threadId != 0) {
                             channelParticipantsMentions.flags |= 2;
                             channelParticipantsMentions.top_msg_id = (int) threadId;

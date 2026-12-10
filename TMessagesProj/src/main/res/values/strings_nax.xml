@@ -356,6 +356,8 @@
     <string name="ForceFontWeightFallback">Force Font Weight Fallback</string>
     <string name="ShowCommonPostsInMenu">Common Posts</string>
     <string name="ShowCommonPostsInMenuNotice">Add a menu entry that lists everything a person posted in the groups you share.</string>
+    <string name="ShowCommonPostsTab">Common Posts Tab</string>
+    <string name="ShowCommonPostsTabNotice">Show a Common Posts tab in the bottom bar. It opens a person picker; choosing someone lists their posts.</string>
     <string name="CommonPosts">Common Posts</string>
     <string name="CommonPostsScanning">Scanning %1$d of %2$d groups…</string>
     <string name="CommonPostsGroups">%1$d groups in common</string>

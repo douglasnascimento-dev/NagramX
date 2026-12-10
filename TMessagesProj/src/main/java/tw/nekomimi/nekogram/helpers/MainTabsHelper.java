@@ -1,7 +1,5 @@
 package tw.nekomimi.nekogram.helpers;
 
-import org.telegram.ui.MainTabsActivity;
-
 import xyz.nextalone.nagram.NaConfig;
 
 public final class MainTabsHelper {
@@ -43,16 +41,25 @@ public final class MainTabsHelper {
         return 1;
     }
 
-    public static int getCallsOrSettingsPosition() {
+    public static boolean isCommonPostsTabHidden() {
+        return !NaConfig.INSTANCE.getShowCommonPostsTab().Bool();
+    }
+
+    public static int getCommonPostsPosition() {
         return isContactsTabHidden() ? 1 : 2;
     }
 
+    // Derived rather than hardcoded: every tab after an optional one shifts with it.
+    public static int getCallsOrSettingsPosition() {
+        return getCommonPostsPosition() + (isCommonPostsTabHidden() ? 0 : 1);
+    }
+
     public static int getProfilePosition() {
-        return isContactsTabHidden() ? 2 : 3;
+        return getCallsOrSettingsPosition() + 1;
     }
 
     public static int getFragmentsCount() {
-        return isContactsTabHidden() ? 3 : MainTabsActivity.TABS_COUNT;
+        return getProfilePosition() + 1;
     }
 
     public static int getTabsViewWidth() {

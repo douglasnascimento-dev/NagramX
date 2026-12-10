@@ -1206,6 +1206,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val showCommonPostsTab =
+        addConfig(
+            "ShowCommonPostsTab",
+            ConfigItem.configTypeBool,
+            true
+        )
     val groupedMessageMenu =
         addConfig(
             "GroupedMessageMenu",

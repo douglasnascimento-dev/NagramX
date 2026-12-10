@@ -102,17 +102,17 @@ import xyz.nextalone.nagram.NaConfig;
 
 public class MainTabsActivity extends ViewPagerActivity implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
 
-    public static final int TABS_COUNT = 4;
     private static final int POSITION_CHATS = 0;
-    private static final int POSITION_CONTACTS = 1;
-    private static final int POSITION_CALLS_OR_SETTINGS = 2;
-    private static final int POSITION_PROFILE = 3;
+
+    /** Positions if every optional tab is shown; used to clear cached pages after a layout change. */
+    private static final int MAX_TABS = 5;
 
     private static final int INDEX_CHATS = 0;
     private static final int INDEX_CONTACTS = 1;
     private static final int INDEX_SETTINGS = 2;
     private static final int INDEX_CALLS = 3;
     private static final int INDEX_PROFILE = 4;
+    private static final int INDEX_COMMON_POSTS = 5;
 
     private int indexToPosition(int index) {
         // return index > 2 ? index - 1 : index;
@@ -120,6 +120,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return MainTabsHelper.getChatsPosition();
         } else if (index == INDEX_CONTACTS) {
             return MainTabsHelper.isContactsTabHidden() ? -1 : MainTabsHelper.getContactsPosition();
+        } else if (index == INDEX_COMMON_POSTS) {
+            return MainTabsHelper.isCommonPostsTabHidden() ? -1 : MainTabsHelper.getCommonPostsPosition();
         } else if (index == INDEX_PROFILE) {
             return MainTabsHelper.getProfilePosition();
         } else {
@@ -141,6 +143,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
     private boolean lastHideContacts = NaConfig.INSTANCE.getMainTabsHideContacts().Bool();
+    private boolean lastHideCommonPosts = MainTabsHelper.isCommonPostsTabHidden();
 
     public MainTabsActivity() {
         super();
@@ -339,13 +342,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final int paddingH = dp(mainTabsMargin + 4);
         final int paddingV = dp(mainTabsMargin + 4);
         tabsView.setPadding(paddingH, paddingV, paddingH, paddingV);
-        tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
+        // Derived from the visible tab count: a fixed 328dp fits four 80dp tabs and squeezes a fifth.
+        tabsView.setMaxWidth(dp(MainTabsHelper.TAB_WIDTH * MainTabsHelper.getFragmentsCount() + 8 + DialogsActivity.MAIN_TABS_MARGIN * 2));
 
-        tabs = new GlassTabView[5];
+        tabs = new GlassTabView[6];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
         tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
+        tabs[INDEX_COMMON_POSTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.POSTS, R.string.CommonPosts);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
@@ -360,6 +365,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_SETTINGS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
+        tabsView.addTabToIgnoreClick(tabs[INDEX_COMMON_POSTS]);
 
         for (int index = 0; index < tabs.length; index++) {
             final GlassTabView view = tabs[index];
@@ -391,6 +397,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         checkUi_callTabVisible(getUserConfig().showCallsTab, false);
         tabsView.setViewVisible(tabs[INDEX_CONTACTS], !hideContacts, false);
+        tabsView.setViewVisible(tabs[INDEX_COMMON_POSTS], !MainTabsHelper.isCommonPostsTabHidden(), false);
 
         selectTab(viewPager.getCurrentPosition(), false);
 
@@ -855,6 +862,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             args.putBoolean("needFinishFragment", false);
             args.putBoolean("hasMainTabs", true);
             return new ContactsActivity(args);
+        } else if (!MainTabsHelper.isCommonPostsTabHidden() && position == MainTabsHelper.getCommonPostsPosition()) {
+            // The posts screen is per-person, and a tab gets no argument, so the tab hosts the
+            // picker and the posts open on top of it. No removeLast here: that would tear the
+            // fragment out of the pager page underneath.
+            Bundle args = new Bundle();
+            args.putBoolean("onlyUsers", true);
+            args.putBoolean("returnAsResult", true);
+            args.putBoolean("needFinishFragment", false);
+            args.putBoolean("allowIdSearch", true);
+            args.putBoolean("hasMainTabs", true);
+            ContactsActivity picker = new ContactsActivity(args);
+            picker.setDelegate((user, param, pickerFragment) -> pickerFragment.presentFragment(new CommonPostsActivity(user.id)));
+            return picker;
         } else if (position == MainTabsHelper.getCallsOrSettingsPosition()) {
             if (getUserConfig().showCallsTab) {
                 Bundle args = new Bundle();
@@ -891,19 +911,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void clearViews() {
         final boolean hideContacts = MainTabsHelper.isContactsTabHidden();
-        if (hideContacts != lastHideContacts) {
+        final boolean hideCommonPosts = MainTabsHelper.isCommonPostsTabHidden();
+        if (hideContacts != lastHideContacts || hideCommonPosts != lastHideCommonPosts) {
             if (viewPager != null) {
                 // Ensure ViewPagerFixed is not left with an out-of-range position on rebuild.
                 viewPager.setPosition(getStartPosition());
             }
 
-            // Fragment positions are cached. Drop non-chats fragments to avoid mismatches after layout changes.
-            for (int pos = 1; pos <= 3; pos++) {
+            // Fragment positions are cached. Drop non-chats fragments to avoid mismatches after
+            // layout changes. Counted up to MAX_TABS, not the current count: when a tab is turned
+            // off the count shrinks and a page cached at the old last position would survive.
+            for (int pos = 1; pos < MAX_TABS; pos++) {
                 dropFragmentAtPosition(pos);
             }
 
             dropCallsFragmentAfterPageScroll = false;
             lastHideContacts = hideContacts;
+            lastHideCommonPosts = hideCommonPosts;
         }
 
         super.clearViews();

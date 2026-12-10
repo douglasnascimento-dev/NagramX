@@ -354,4 +354,12 @@
     <string name="ImportAyuDBAlert">The current message database will be replaced. The app will restart after the import.</string>
     <string name="DisableSwipeToNext">Disable Swipe to Next</string>
     <string name="ForceFontWeightFallback">Force Font Weight Fallback</string>
+    <string name="ShowCommonPostsInMenu">Common Posts</string>
+    <string name="ShowCommonPostsInMenuNotice">Add a menu entry that lists everything a person posted in the groups you share.</string>
+    <string name="CommonPosts">Common Posts</string>
+    <string name="CommonPostsScanning">Scanning %1$d of %2$d groups…</string>
+    <string name="CommonPostsGroups">%1$d groups in common</string>
+    <string name="CommonPostsEmptyTitle">Nothing found</string>
+    <string name="CommonPostsEmptyText">This person has not posted in any group you share, or their messages are no longer in the history.</string>
+    <string name="CommonPostsFooter">Only messages still kept in each group\'s history can be found here.</string>
 </resources>

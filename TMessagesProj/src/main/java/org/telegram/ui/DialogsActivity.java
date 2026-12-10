@@ -14028,6 +14028,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(new ContactsActivity(args));
                 });
             }
+            if (NaConfig.INSTANCE.getShowCommonPostsInMenu().Bool()) {
+                io.add(R.drawable.msg_usersearch, getString(R.string.CommonPosts), () -> {
+                    Bundle args = new Bundle();
+                    args.putBoolean("onlyUsers", true);
+                    args.putBoolean("destroyAfterSelect", true);
+                    args.putBoolean("returnAsResult", true);
+                    args.putBoolean("needFinishFragment", false);
+                    ContactsActivity picker = new ContactsActivity(args);
+                    picker.setDelegate((user, param, activity) -> activity.presentFragment(new CommonPostsActivity(user.id), true));
+                    presentFragment(picker);
+                });
+            }
             io.addGapIf(hideBottomNavigationBar);
             if (hideBottomNavigationBar) {
                 io.add(R.drawable.menu_recent, getString(R.string.RecentChats), () -> {

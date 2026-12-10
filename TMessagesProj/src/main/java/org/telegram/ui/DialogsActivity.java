@@ -14035,6 +14035,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     args.putBoolean("destroyAfterSelect", true);
                     args.putBoolean("returnAsResult", true);
                     args.putBoolean("needFinishFragment", false);
+                    args.putBoolean("allowIdSearch", true);
                     ContactsActivity picker = new ContactsActivity(args);
                     picker.setDelegate((user, param, pickerFragment) -> pickerFragment.presentFragment(new CommonPostsActivity(user.id), true));
                     presentFragment(picker);

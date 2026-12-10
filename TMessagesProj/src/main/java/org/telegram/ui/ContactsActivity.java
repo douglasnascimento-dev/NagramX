@@ -155,6 +155,11 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private boolean onlyUsers;
     private boolean needPhonebook;
     public boolean hasMainTabs;
+    private boolean allowIdSearch;
+    private FrameLayout idResultContainer;
+    private UserCell idResultCell;
+    private long idResultUserId;
+    private int idSearchGeneration;
     private boolean destroyAfterSelect;
     private boolean returnAsResult;
     private boolean createSecretChat;
@@ -243,6 +248,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             resetDelegate = arguments.getBoolean("resetDelegate", false);
             needPhonebook = arguments.getBoolean("needPhonebook", false);
             hasMainTabs = arguments.getBoolean("hasMainTabs", false);
+            allowIdSearch = arguments.getBoolean("allowIdSearch", false);
         } else {
             needPhonebook = true;
         }
@@ -407,6 +413,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                         listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_STICKY_HEADERS);
                     }
                 }
+                updateIdSearch(text);
             }
         }));
         if (!createSecretChat && !returnAsResult) {
@@ -569,6 +576,25 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         scrollHelper = new RecyclerAnimationScrollHelper(listView, layoutManager);
         scrollHelper.setScrollListener(this::blur3_InvalidateBlur);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT, 0, -ADDITIONAL_LIST_HEIGHT_DP, 0, -ADDITIONAL_LIST_HEIGHT_DP));
+
+        if (allowIdSearch) {
+            // Sits where the empty view would be: a numeric query never matches a contact name,
+            // so there is no list content to cover. Opaque, to avoid touching emptyView's own
+            // visibility logic.
+            idResultContainer = new FrameLayout(context);
+            idResultContainer.setVisibility(View.GONE);
+            idResultContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            idResultCell = new UserCell(context, 6, 0, false);
+            idResultCell.setBackground(Theme.createSelectorWithBackgroundDrawable(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)));
+            idResultCell.setOnClickListener(v -> {
+                final TLRPC.User user = getMessagesController().getUser(idResultUserId);
+                if (user != null) {
+                    didSelectResult(user, true, null);
+                }
+            });
+            idResultContainer.addView(idResultCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+            contentView.addView(idResultContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 52, 0, 0));
+        }
 
         contentView.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.TOP, 6, 0, 6, 0));
 
@@ -1107,6 +1133,71 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         AlertDialog dialog = builder.create();
         dialog.show();
         dialog.redPositive();
+    }
+
+    /**
+     * Telegram cannot resolve a stranger's numeric id: that needs an access_hash, which only
+     * exists for users this client has already met. So this looks no further than the local
+     * cache and the message database.
+     */
+    private void updateIdSearch(String text) {
+        if (!allowIdSearch || idResultContainer == null) {
+            return;
+        }
+        final String query = text == null ? "" : text.trim();
+        final int generation = ++idSearchGeneration;
+        long parsed = 0;
+        if (query.length() >= 5 && query.length() <= 19) {
+            try {
+                parsed = Long.parseLong(query);
+            } catch (NumberFormatException e) {
+                parsed = 0;
+            }
+        }
+        if (parsed <= 0) {
+            hideIdResult();
+            return;
+        }
+        final long userId = parsed;
+        final TLRPC.User cached = getMessagesController().getUser(userId);
+        if (cached != null) {
+            showIdResult(cached);
+            return;
+        }
+        // getUserSync hits sqlite, so it must not run on the UI thread per keystroke.
+        getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            final TLRPC.User stored = getMessagesStorage().getUserSync(userId);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (generation != idSearchGeneration || idResultContainer == null) {
+                    return;
+                }
+                if (stored == null) {
+                    hideIdResult();
+                } else {
+                    // getInputPeer() reads access_hash off the controller's cache, so a user
+                    // loaded straight from the database has to be published there first.
+                    getMessagesController().putUser(stored, true);
+                    showIdResult(stored);
+                }
+            });
+        });
+    }
+
+    private void showIdResult(TLRPC.User user) {
+        if (ignoreUsers != null && ignoreUsers.indexOfKey(user.id) >= 0) {
+            hideIdResult();
+            return;
+        }
+        idResultUserId = user.id;
+        idResultCell.setData(user, null, "ID " + user.id, 0, false);
+        idResultContainer.setVisibility(View.VISIBLE);
+    }
+
+    private void hideIdResult() {
+        idResultUserId = 0;
+        if (idResultContainer != null) {
+            idResultContainer.setVisibility(View.GONE);
+        }
     }
 
     private void didSelectResult(final TLRPC.User user, boolean useAlert, String param) {
